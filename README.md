@@ -1,8 +1,10 @@
 # Knowledge base on Catalyst by Zoho: a help centre that search engines and AI assistants can read
 
-A help centre with articles in Markdown, drafts, versions and search, served as plain HTML by one serverless function on [Catalyst by Zoho](https://catalyst.zoho.com/). Each article has a clean address, a title, a description and structured data, and there is a sitemap and an `llms.txt`.
+A help centre with articles in Markdown, drafts, versions and search, served as plain HTML by one function on [Catalyst by Zoho](https://catalyst.zoho.com/). Each article has a clean address, a title, a description and structured data, and there is a sitemap and an `llms.txt`.
 
 I work on Catalyst at Zoho. This is my own example, not an official Zoho product.
+
+**About Catalyst by Zoho:** it is an [agent-ready, full-stack cloud](https://catalyst.zoho.com/). One project brings front-end hosting, functions, app hosting, databases, file storage, sign-in, jobs, events and AI services. Coding agents can work with it through [agent skills](https://catalyst.zoho.com/catalyst-agent-skills.html), an [MCP server](https://docs.catalyst.zoho.com/en/ai-toolkit/catalyst-mcp-server/overview/) and a [CLI mode without prompts](https://docs.catalyst.zoho.com/en/ai-toolkit/ni-cli/motivation/).
 
 What it does:
 
