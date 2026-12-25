@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "targets": ["knowledge_base"],
+    "ignore": [],
+    "source": "functions"
+  }
+}

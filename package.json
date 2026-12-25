@@ -1,0 +1,10 @@
+{
+  "name": "catalyst-knowledge-base",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "npm --prefix functions/knowledge_base ci",
+    "test": "node --test test/*.test.js"
+  }
+}

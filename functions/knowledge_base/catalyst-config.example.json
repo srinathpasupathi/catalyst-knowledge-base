@@ -1,0 +1,14 @@
+{
+  "deployment": {
+    "name": "knowledge_base",
+    "stack": "node24",
+    "type": "advancedio",
+    "env_variables": {
+      "KB_SITE_URL": "https://your-project-domain/server/knowledge_base",
+      "KB_SITE_NAME": "Example help centre",
+      "KB_SITE_TEXT": "Answers about our products",
+      "KB_STAFF_KEYS": "anna:replace-with-the-hash"
+    }
+  },
+  "execution": { "main": "index.js" }
+}

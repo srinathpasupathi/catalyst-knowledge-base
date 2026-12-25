@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit articles</title>
+<style>
+  :root { color-scheme: light dark; --line: #8886; --soft: #8881; --accent: light-dark(#0b57a4, #8cc2ff); }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; overflow-wrap: anywhere; }
+  h1 { margin: 0 0 1rem; } h2 { font-size: 1.2rem; margin: 1.2rem 0 .3rem; } h3 { font-size: 1rem; margin: 1rem 0 .3rem; } p { margin: .3rem 0 .8rem; }
+  ul { list-style: none; padding: 0; } li { border: 1px solid var(--line); border-radius: 10px; padding: .7rem 1rem; margin: .6rem 0; }
+  label { display: block; margin: .6rem 0; } input, textarea { font: inherit; display: block; width: 100%; padding: .5rem; margin-top: .2rem; } textarea { font-family: ui-monospace, monospace; }
+  button { font: inherit; padding: .5rem 1rem; margin: .3rem .3rem .3rem 0; cursor: pointer; } a { color: var(--accent); }
+  iframe { width: 100%; height: 24rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; color-scheme: light; }
+  #other { background: var(--soft); border-radius: 10px; padding: .2rem 1rem 1rem; }
+  #message { position: sticky; top: 0; background: Canvas; min-height: 1.5rem; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Edit articles</h1>
+<form id="login"><label>Staff key <input id="key" type="password" autocomplete="off" required></label><button>Open</button></form>
+<p id="message" role="status"></p>
+<main id="main" hidden>
+  <section id="list"><button id="new">New article</button><ul id="articles"></ul></section>
+  <section id="editor" hidden>
+    <button id="back">Back to the list</button>
+    <h2 id="heading" tabindex="-1"></h2>
+    <p id="state"></p>
+    <form id="edit">
+      <label>Title <input name="title" maxlength="120" required></label>
+      <label>Address, for example reset-password. Empty: made from the title <input name="slug" maxlength="80" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
+      <label>Category <input name="category" maxlength="40" required></label>
+      <label>Description, one or two sentences for search results <input name="description" maxlength="200" required></label>
+      <label>Text in Markdown <textarea name="body" maxlength="9600" rows="16" required></textarea></label>
+      <button id="save">Save draft</button> <button type="button" id="look">Preview</button>
+      <button type="button" id="publish">Publish saved version</button> <button type="button" id="hide">Hide from readers</button>
+    </form>
+    <section id="other" hidden>
+      <h3 id="otherTitle"></h3>
+      <p>Your text is still in the form above. Copy what you need from the newer version into it, then save.</p>
+      <label>The newer version <textarea id="otherText" rows="10" readonly></textarea></label>
+      <button type="button" id="mine">I have merged it. Save my text as the next version</button>
+    </section>
+    <iframe id="preview" title="Preview" sandbox hidden></iframe>
+    <h3>Versions</h3>
+    <ul id="versions"></ul>
+  </section>
+</main>
+<script>
+const base = location.pathname.replace(/\/staff\/*$/, '');
+const $ = (id) => document.getElementById(id);
+const FIELDS = ['title', 'slug', 'category', 'description', 'body'];
+const form = $('edit').elements;
+// Text goes in with textContent only, never as HTML.
+const el = (tag, text) => { const e = document.createElement(tag); if (text) e.textContent = text; return e; };
+const say = (text) => { $('message').textContent = text; };
+let article; let saved = '';
+
+// The key stays in the input field of this page. It is not stored in the browser.
+async function call(path, value) {
+  const r = await fetch(base + path, { method: value ? 'POST' : 'GET', body: value && JSON.stringify(value), headers: { 'x-staff-key': $('key').value, 'Content-Type': 'application/json' } });
+  const data = await r.json().catch(() => ({}));
+  if (r.ok) return data;
+  const err = new Error(r.status === 401 ? 'Enter a valid staff key first' : data.error?.message || 'Too busy right now. Please try again');
+  err.code = data.error?.code;
+  throw err;
+}
+const safely = (work) => async (e) => {
+  e?.preventDefault();
+  const button = e?.submitter || e?.currentTarget;
+  if (button) button.disabled = true;
+  say('');
+  try { await work(e); } catch (err) { say(err.message); } finally { if (button) button.disabled = false; }
+};
+const button = (text, work) => { const b = el('button', text); b.type = 'button'; b.onclick = safely(work); return b; };
+const text = () => Object.fromEntries(FIELDS.map((f) => [f, form[f].value]));
+const dirty = () => !$('editor').hidden && JSON.stringify(text()) !== saved;
+const fill = (from) => { for (const f of FIELDS) form[f].value = from[f] || ''; };
+const mayLeave = () => !dirty() || confirm('Your changes are not saved. Leave them?');
+addEventListener('beforeunload', (e) => { if (dirty()) e.preventDefault(); });
+
+async function showList() {
+  const { articles } = await call('/staff/articles');
+  $('articles').replaceChildren(...articles.map((a) => {
+    const li = el('li');
+    const state = !a.live_version ? 'draft' : a.live_version === a.version ? 'public' : `public (version ${a.live_version}), newer draft`;
+    li.append(el('strong', a.title), el('p', state), button('Edit', () => open(a.id, true)));
+    return li;
+  }));
+  $('editor').hidden = true; $('list').hidden = false; $('main').hidden = false;
+}
+// Shows the state. The form is filled only when asked, so typed text is never replaced by surprise.
+// base is the version the text in the form comes from. It stays, even if somebody saved a newer one,
+// so that the next save reports it.
+async function open(id, fillForm, from = 0) {
+  article = id ? await call(`/staff/articles/${id}`) : { version: 0, release: 0, live_version: null, versions: [] };
+  const newest = article.version;
+  if (!fillForm) article.version = from;
+  if (fillForm) { fill(article); saved = JSON.stringify(text()); $('preview').hidden = true; }
+  $('heading').textContent = id ? article.title : 'New article';
+  const state = $('state');
+  state.textContent = article.live_version ? `Version ${newest} is the newest, version ${article.live_version} is public. ` : 'Not public. ';
+  if (article.live_version) { const link = el('a', 'Open the public page'); link.href = `${base}/a/${(await call(`/staff/articles/${id}/versions/${article.live_version}`)).slug}`; link.target = '_blank'; link.rel = 'noopener'; state.append(link); }
+  $('publish').hidden = !id; $('hide').hidden = !article.live_version;
+  $('versions').replaceChildren(...article.versions.map((v) => {
+    const li = el('li', `Version ${v.version}: ${v.title} (${v.by}, ${new Date(v.at).toLocaleString()}) `);
+    if (v.version !== newest) li.append(button('Restore', async () => {
+      if (!mayLeave()) return;
+      await call(`/staff/articles/${article.id}/restore`, { from: v.version, base: article.version });
+      await open(article.id, true); say(`Version ${v.version} is back as a new draft. Publish it to show it to readers`);
+    }));
+    return li;
+  }));
+  $('other').hidden = true; $('list').hidden = true; $('editor').hidden = false;
+  if (fillForm) $('heading').focus();
+}
+async function save() {
+  const mine = text();
+  try {
+    const done = await call(article.id ? `/staff/articles/${article.id}/versions` : '/staff/articles', { ...mine, base: article.version || undefined });
+    // The form may have changed while this was on its way, so only what was sent counts as saved.
+    saved = JSON.stringify(mine);
+    await open(done.id, false, done.version);
+    if (!form.slug.value) { form.slug.value = article.slug; if (!mine.slug) saved = JSON.stringify({ ...mine, slug: article.slug }); }
+    say(`Saved as version ${done.version}`);
+  } catch (err) {
+    if (err.code === 'changed_meanwhile') await showOther();
+    throw err;
+  }
+}
+async function showOther() {
+  const newer = await call(`/staff/articles/${article.id}`);
+  $('otherTitle').textContent = `Version ${newer.version} by ${newer.versions[0].by}`;
+  $('otherText').value = FIELDS.map((f) => `${f}: ${newer[f]}`).join('\n');
+  $('other').dataset.version = newer.version;
+  $('other').hidden = false;
+}
+async function release(what, value) {
+  try { await call(`/staff/articles/${article.id}/${what}`, value); } catch (err) {
+    if (err.code === 'released_meanwhile') await open(article.id, false, article.version);
+    throw err;
+  }
+}
+$('login').onsubmit = safely(showList);
+$('new').onclick = safely(() => open(null, true));
+$('back').onclick = safely(async () => { if (mayLeave()) await showList(); });
+$('edit').onsubmit = safely(save);
+$('mine').onclick = safely(async () => { article.version = Number($('other').dataset.version); await save(); });
+$('look').onclick = safely(async () => {
+  const { html } = await call('/staff/preview', { body: form.body.value });
+  // The empty sandbox attribute blocks scripts, forms and links to the top window.
+  $('preview').srcdoc = html;
+  $('preview').hidden = false;
+});
+$('publish').onclick = safely(async () => {
+  if (dirty()) throw new Error('Save the draft first');
+  await release('publish', { version: article.version, release: article.release });
+  await open(article.id, false, article.version); say('Published');
+});
+$('hide').onclick = safely(async () => {
+  await release('hide', { release: article.release });
+  await open(article.id, false, article.version); say('Readers cannot see this article any more');
+});
+</script>
+</body>
+</html>

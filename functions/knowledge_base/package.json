@@ -1,0 +1,14 @@
+{
+  "name": "knowledge_base",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@zcatalyst/auth": "1.0.1",
+    "@zcatalyst/datastore": "1.0.0",
+    "markdown-it": "15.2.1"
+  }
+}
