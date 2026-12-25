@@ -134,6 +134,8 @@ To take a key away, remove its entry and deploy again. A deploy replaces all var
 
 ### 3. Deploy
 
+The project ID is in the [General settings](https://docs.catalyst.zoho.com/en/getting-started/set-up-a-catalyst-project/general-settings/) of your project, and the org ID is part of the [console URL](https://docs.catalyst.zoho.com/en/getting-started/catalyst-organizations/).
+
 ```bash
 catalyst init --org YOUR_ORG_ID -p YOUR_PROJECT_ID -ni
 npm run setup
@@ -141,7 +143,7 @@ npm test
 catalyst deploy --only functions:knowledge_base
 ```
 
-Keep the existing `catalyst.json` if the CLI asks. The deploy prints the address of the function. If it is not the one in `KB_SITE_URL`, correct the setting and deploy again. The printed address is the public start page. Add `/staff` to it for the editor.
+Check afterwards that the content of `catalyst.json` is unchanged. The deploy prints the address of the function. If it is not the one in `KB_SITE_URL`, correct the setting and deploy again. The printed address is the public start page. Add `/staff` to it for the editor.
 
 ### 4. Tell search engines
 
